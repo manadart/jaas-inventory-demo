@@ -1,0 +1,22 @@
+<div id="schema">
+  <main class="schema-page">
+    <h1>Schema</h1>
+    <section class="card schema-card" aria-labelledby="erd-heading">
+      <h2 id="erd-heading">Entity relationship diagram</h2>
+      <p class="schema-note">The editor matches <code>demo_entity.entity_type</code> to <code>inv_entity_type.name</code> to find the fields it can capture. It loads saved values by matching <code>demo_entity.uuid</code> to <code>inv_entity_metadata.entity_uuid</code>.</p>
+      <figure>
+        <div class="diagram-scroll" tabindex="0" role="region" aria-label="Entity relationship diagram">
+          <img src="/schema.svg" alt="The metadata tables link field types, fields, entity types and captured values. Applications belong to models. Both feed the demo_entity view.">
+        </div>
+        <figcaption>
+          <span><i class="line-key" aria-hidden="true"></i>Foreign key · one to zero or many</span>
+          <span><i class="line-key indirect" aria-hidden="true"></i>View source or UUID lookup</span>
+        </figcaption>
+      </figure>
+    </section>
+    <section class="card schema-card" aria-labelledby="ddl-heading">
+      <h2 id="ddl-heading">DDL <small>schema.ddl</small></h2>
+      <pre tabindex="0" aria-label="Contents of schema.ddl"><code>{{.}}</code></pre>
+    </section>
+  </main>
+</div>

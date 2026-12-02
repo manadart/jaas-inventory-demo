@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Current.Name}} · Juju inventory</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/inventory.css">
+</head>
+<body>
+  <a class="skip" href="#editor">Skip to metadata</a>
+  <header class="mast">
+    <a class="brand" href="/" aria-label="Juju inventory home"><i class="brand-mark" aria-hidden="true"></i><strong>juju</strong><span>Inventory</span></a>
+    <nav class="tabs" aria-label="Inventory views">
+      <a id="inventory-tab" href="#inventory">Editor</a>
+      <a id="schema-tab" href="#schema">Schema</a>
+    </nav>
+    <a class="switch" href="#entities">Switch entity</a>
+  </header>
+  <div class="workspace" id="inventory">
+    <nav id="entities" aria-label="Inventory entities">
+      <div class="nav-title"><h2>Entities</h2><span>{{len .Entities}}</span></div>
+      {{range .Entities}}
+        <a class="entity-link {{.Kind}}" href="/entities/{{.UUID}}" {{if eq .UUID $.Current.UUID}}aria-current="page"{{end}}>
+          <i class="symbol {{.Kind}}" aria-hidden="true"></i><span><span class="sr-only">{{.Kind}} </span>{{.Name}}</span>
+        </a>
+      {{end}}
+    </nav>
+    <main id="editor">
+      <div class="hero">
+        <div class="hero-icon"><i class="symbol {{.Current.Kind}}" aria-hidden="true"></i></div>
+        <div><p class="context">{{if eq .Current.Kind "application"}}{{.Current.Model}} / {{end}}{{.Current.Kind}}</p><h1>{{.Current.Name}}</h1></div>
+      </div>
+      <div class="panels">
+        <form class="card capture" method="post" action="/entities/{{.Current.UUID}}">
+          <h2>Entity metadata</h2>
+          {{if .Saved}}<p class="notice" role="status">Metadata saved.</p>{{end}}
+          {{range .Fields}}
+            {{$f := .}}
+            <fieldset>
+              <legend>{{.Name}}</legend>
+              {{if .Purpose}}<p class="purpose" id="purpose-{{.ID}}">{{.Purpose}}</p>{{end}}
+              <div class="slots">
+                {{range $i, $value := .Slots}}
+                  <div class="slot">
+                    <label for="field-{{$f.ID}}-{{$i}}" {{if eq $f.Limit 1}}class="sr-only"{{end}}>
+                      {{if eq $f.Limit 1}}{{$f.Name}}{{else}}Value {{inc $i}}{{end}}
+                    </label>
+                    {{if eq $f.InputKind "textarea"}}
+                      <textarea id="field-{{$f.ID}}-{{$i}}" name="{{$f.ID}}" rows="3" {{if $f.Purpose}}aria-describedby="purpose-{{$f.ID}}"{{end}} {{if $f.Issue}}aria-invalid="true" aria-errormessage="error-{{$f.ID}}"{{end}}>
+{{$value}}</textarea>
+                    {{else}}
+                      <input id="field-{{$f.ID}}-{{$i}}" name="{{$f.ID}}" type="text" value="{{$value}}" {{if eq $f.InputKind "numeric"}}inputmode="numeric"{{end}} {{if $f.Purpose}}aria-describedby="purpose-{{$f.ID}}"{{end}} {{if $f.Issue}}aria-invalid="true" aria-errormessage="error-{{$f.ID}}"{{end}}>
+                    {{end}}
+                  </div>
+                {{end}}
+              </div>
+              {{if .Issue}}<p class="error" id="error-{{.ID}}" role="alert">{{.Issue}}</p>{{end}}
+            </fieldset>
+          {{else}}
+            <p class="empty">No metadata fields are configured for this entity type.</p>
+          {{end}}
+          {{if .Fields}}<div class="actions"><button type="submit">Save metadata</button></div>{{end}}
+        </form>
+        <aside class="card definitions">
+          <h2>Field definitions</h2>
+          <p>Rules for the <strong>{{.Current.Kind}}</strong> entity type.</p>
+          {{range .Fields}}
+            <details>
+              <summary><span><strong>{{.Name}}</strong><small>{{.TypeName}}</small></span></summary>
+              <dl><dt>Maximum values</dt><dd>{{.Limit}}</dd><dt>Validation expression</dt><dd>{{if .Pattern}}<code>{{.Pattern}}</code>{{else}}None{{end}}</dd></dl>
+            </details>
+          {{end}}
+        </aside>
+      </div>
+    </main>
+  </div>
+  {{template "schema.html" .DDL}}
+  <script>
+    const tabs = Array.from(document.querySelectorAll('.tabs a'));
+    const panels = tabs.map(tab => document.querySelector(tab.hash));
+    const skip = document.querySelector('.skip');
+    function selectView() {
+      const schemaOpen = location.hash === '#schema';
+      for (const tab of tabs) {
+        const selected = (tab.hash === '#schema') === schemaOpen;
+        tab.setAttribute('aria-selected', selected);
+        tab.tabIndex = selected ? 0 : -1;
+      }
+      skip.href = schemaOpen ? '#schema' : '#editor';
+      skip.textContent = schemaOpen ? 'Skip to schema' : 'Skip to metadata';
+    }
+    document.querySelector('.tabs').setAttribute('role', 'tablist');
+    for (const [i, tab] of tabs.entries()) {
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-controls', panels[i].id);
+      panels[i].setAttribute('role', 'tabpanel');
+      panels[i].setAttribute('aria-labelledby', tab.id);
+      tab.addEventListener('keydown', event => {
+        let next;
+        switch (event.key) {
+          case 'ArrowLeft': case 'ArrowRight': next = tabs[1 - i]; break;
+          case 'Home': next = tabs[0]; break;
+          case 'End': next = tabs[tabs.length - 1]; break;
+          default: return;
+        }
+        event.preventDefault();
+        next.click();
+        next.focus();
+      });
+    }
+    window.addEventListener('hashchange', selectView);
+    selectView();
+  </script>
+</body>
+</html>

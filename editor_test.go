@@ -1,0 +1,177 @@
+package main
+
+import (
+	"encoding/xml"
+	"html"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestSchemaTab(t *testing.T) {
+	db, err := openInventory("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	app := routes(db)
+	page := httptest.NewRecorder()
+	app.ServeHTTP(page, httptest.NewRequest(http.MethodGet, "/", nil))
+	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), `href="#schema"`) {
+		t.Fatal("editor has no schema tab")
+	}
+	_, section, _ := strings.Cut(page.Body.String(), `id="ddl-heading"`)
+	_, after, ok := strings.Cut(section, "<code>")
+	ddl, _, end := strings.Cut(after, "</code>")
+	if !ok || !end || html.UnescapeString(ddl) != schema {
+		t.Fatal("displayed SQL differs from the embedded initialization file")
+	}
+	if !strings.Contains(page.Body.String(), `src="/schema.svg"`) {
+		t.Fatal("schema tab does not reference the diagram")
+	}
+	image := httptest.NewRecorder()
+	app.ServeHTTP(image, httptest.NewRequest(http.MethodGet, "/schema.svg", nil))
+	if image.Code != http.StatusOK || !strings.HasPrefix(image.Header().Get("Content-Type"), "image/svg+xml") {
+		t.Fatalf("diagram response: %d %v", image.Code, image.Header())
+	}
+	var svg struct {
+		XMLName xml.Name `xml:"svg"`
+		Edges   []struct {
+			Class string `xml:"class,attr"`
+			Title string `xml:"title"`
+		} `xml:"path"`
+	}
+	if err := xml.Unmarshal(image.Body.Bytes(), &svg); err != nil {
+		t.Fatal(err)
+	}
+	drawn := make(map[string]bool)
+	for _, edge := range svg.Edges {
+		if edge.Class == "fk" {
+			drawn[edge.Title] = true
+		}
+	}
+	rows, err := db.Query(`SELECT s.name || '.' || fk."from" || ' → ' || fk."table" || '.' || fk."to"
+		FROM sqlite_master AS s JOIN pragma_foreign_key_list(s.name) AS fk WHERE s.type = 'table'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			t.Fatal(err)
+		}
+		if !drawn[key] {
+			t.Errorf("missing foreign key %s in diagram", key)
+		}
+		delete(drawn, key)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if len(drawn) != 0 {
+		t.Errorf("foreign keys only present in the diagram: %v", drawn)
+	}
+}
+
+func TestSchemaDrivesEditor(t *testing.T) {
+	db, err := openInventory("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	app := routes(db)
+	model := "/entities/10000000-0000-4000-8000-000000000001"
+	application := "/entities/20000000-0000-4000-8000-000000000001"
+
+	request := func(path string, form url.Values, want int) string {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		if form != nil {
+			req = httptest.NewRequest(http.MethodPost, path, strings.NewReader(form.Encode()))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		}
+		rec := httptest.NewRecorder()
+		app.ServeHTTP(rec, req)
+		if rec.Code != want {
+			t.Fatalf("%s %s: got %d, want %d\n%s", req.Method, path, rec.Code, want, rec.Body.String())
+		}
+		return rec.Body.String()
+	}
+
+	page := request("/", nil, 200)
+	if strings.Count(page, `name="12"`) != 2 || strings.Contains(page, "<legend>Criticality (0-9)</legend>") {
+		t.Fatal("model should offer two cost centres")
+	}
+	page = request(application, nil, 200)
+	if !strings.Contains(page, "<legend>Criticality (0-9)</legend>") || strings.Contains(page, "<legend>Cost centre</legend>") {
+		t.Fatal("application should offer criticality")
+	}
+	request(model, url.Values{"11": {"4"}}, 400)
+	request(model, url.Values{"4": {"New owner"}, "12": {"001", "002", "003"}}, 422)
+	request(model, url.Values{"12": {"12345678901"}}, 422)
+	request(application, url.Values{"11": {"10"}}, 422)
+	page = request(model, nil, 200)
+	if !strings.Contains(page, "Platform engineering") || !strings.Contains(page, "0042") {
+		t.Fatal("rejected form changed stored metadata")
+	}
+	request(model, url.Values{"12": {"001", "002"}}, 303)
+	page = request(model, nil, 200)
+	if !strings.Contains(page, `value="001"`) || !strings.Contains(page, `value="002"`) {
+		t.Fatal("model lost repeated values or leading zeros")
+	}
+	request(model, url.Values{"12": {"", ""}}, 303)
+	if strings.Contains(request(model, nil, 200), `value="001"`) {
+		t.Fatal("cleared value still present")
+	}
+	request("/entities/unknown", nil, 404)
+
+	// A new definition and assignment must take effect in both directions
+	// without restarting the server or adding a Go field.
+	_, err = db.Exec(`
+		INSERT INTO inv_field_type VALUES (6, 'Ticket', 'OPS-[0-9]+', 'text');
+		INSERT INTO inv_field VALUES (5, 'Change ticket', 6, NULL);
+		INSERT INTO inv_entity_field VALUES (13, 4, 5, 1);`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(request(model, nil, 200), "Change ticket") {
+		t.Fatal("new model field missing")
+	}
+	request(model, url.Values{"13": {"xOPS-42"}}, 422)
+	request(model, url.Values{"13": {"OPS-42"}}, 303)
+	if !strings.Contains(request(model, nil, 200), `value="OPS-42"`) {
+		t.Fatal("new model field failed to round-trip")
+	}
+	page = request("/entities/10000000-0000-4000-8000-000000000002", nil, 200)
+	if !strings.Contains(page, "Change ticket") || strings.Contains(page, `value="OPS-42"`) {
+		t.Fatal("model field or value has the wrong scope")
+	}
+	request(application, url.Values{"13": {"OPS-99"}}, 400)
+}
+
+func TestReopenInventory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "inventory.db")
+	db, err := openInventory(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("UPDATE inv_entity_metadata SET value = 'SRE' WHERE entity_field_id = 4"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db, err = openInventory(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var value string
+	if err := db.QueryRow("SELECT value FROM inv_entity_metadata WHERE entity_field_id = 4").Scan(&value); err != nil || value != "SRE" {
+		t.Fatalf("reopened owner = %q, err = %v", value, err)
+	}
+}
