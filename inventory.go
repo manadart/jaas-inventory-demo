@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"fmt"
+	"slices"
 )
 
 type entity struct {
@@ -20,7 +21,12 @@ type field struct {
 	Pattern   string
 	Limit     int
 	Values    []string
+	Options   []string
 	Issue     string
+}
+
+func (f field) HasOption(value string) bool {
+	return slices.Contains(f.Options, value)
 }
 
 // Slots includes empty inputs and any existing values above a newly lowered limit.
@@ -82,7 +88,41 @@ func fieldsFor(ctx context.Context, tx *sql.Tx, e entity) ([]field, error) {
 			last.Values = append(last.Values, value.String)
 		}
 	}
-	return fields, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for i := range fields {
+		f := &fields[i]
+		if f.InputKind == "selection" {
+			f.Options, err = optionsFor(ctx, tx, f.ID)
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	return fields, nil
+}
+
+func optionsFor(ctx context.Context, tx *sql.Tx, entityFieldID int) ([]string, error) {
+	rows, err := tx.QueryContext(ctx, `
+		SELECT o.value
+		FROM inv_field_option AS o
+		JOIN inv_entity_field AS ef ON ef.field_id = o.field_id
+		WHERE ef.id = ?
+		ORDER BY o.position`, entityFieldID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var options []string
+	for rows.Next() {
+		var option string
+		if err := rows.Scan(&option); err != nil {
+			return nil, err
+		}
+		options = append(options, option)
+	}
+	return options, rows.Err()
 }
 
 func replaceValues(ctx context.Context, tx *sql.Tx, entityUUID string, f field) error {

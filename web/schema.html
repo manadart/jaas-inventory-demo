@@ -3,7 +3,7 @@
     <h1>Schema</h1>
     <section class="card schema-card" aria-labelledby="erd-heading">
       <h2 id="erd-heading">Entity relationship diagram</h2>
-      <p class="schema-note">The editor matches <code>demo_entity.entity_type</code> to <code>inv_entity_type.name</code> to find the fields it can capture. It loads saved values by matching <code>demo_entity.uuid</code> to <code>inv_entity_metadata.entity_uuid</code>.</p>
+      <p class="schema-note">The editor matches <code>demo_entity.entity_type</code> to <code>inv_entity_type.name</code> to find the fields it can capture. Each selection field gets its ordered choices from <code>inv_field_option</code>. The editor loads saved values by matching <code>demo_entity.uuid</code> to <code>inv_entity_metadata.entity_uuid</code>.</p>
       <figure>
         <div class="diagram-scroll" tabindex="0" role="region" aria-label="Entity relationship diagram">
           <img src="/schema.svg" alt="The metadata tables link field types, fields, entity types and captured values. Applications belong to models. Both feed the demo_entity view.">

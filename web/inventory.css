@@ -10,7 +10,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; line-height: 1.5; }
 a { color: inherit; }
-button, input, textarea { font: inherit; }
+button, input, textarea, select { font: inherit; }
 a:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid #aa5a90; outline-offset: 3px; }
 .sr-only, .skip:not(:focus) {
   position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden;
@@ -83,9 +83,10 @@ legend { padding: 0; font-weight: 650; }
 .slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); gap: .7rem; }
 .slot { min-width: 0; }
 .slot label:not(.sr-only) { display: block; color: var(--muted); font-size: .85rem; margin-bottom: .2rem; }
-input, textarea { width: 100%; border: 1px solid #a9a5ae; border-radius: .32rem; padding: .55rem .7rem; background: #fff; color: #28232a; }
+input, textarea, select { width: 100%; border: 1px solid #a9a5ae; border-radius: .32rem; padding: .55rem .7rem; background: #fff; color: #28232a; }
+select { padding-right: 2rem; }
 textarea { display: block; resize: vertical; }
-input:focus, textarea:focus { outline: 2px solid #93557c; outline-offset: 1px; }
+input:focus, textarea:focus, select:focus { outline: 2px solid #93557c; outline-offset: 1px; }
 .actions { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 button { border: 0; border-radius: .35rem; background: var(--plum); color: white; font-weight: 600; cursor: pointer; padding: .6rem 1.05rem; }
 button:hover { background: #71385b; }

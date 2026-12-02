@@ -156,6 +156,8 @@ func applyForm(fields []field, form url.Values) ([]field, error) {
 			} else {
 				f.Issue = fmt.Sprintf("Enter at most %d values.", f.Limit)
 			}
+		} else if f.InputKind == "selection" && slices.ContainsFunc(entered, func(v string) bool { return !f.HasOption(v) }) {
+			f.Issue = "Choose one of the listed options."
 		} else if f.Pattern != "" {
 			re, err := regexp.Compile(`\A(?:` + f.Pattern + `)\z`)
 			if err != nil {

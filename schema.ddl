@@ -20,7 +20,7 @@ CREATE TABLE inv_field_type (
 	id INTEGER PRIMARY KEY,
 	name TEXT NOT NULL,
     validation_expr TEXT,
-    input_kind TEXT NOT NULL DEFAULT 'text' CHECK (input_kind IN ('text', 'textarea', 'numeric'))
+    input_kind TEXT NOT NULL DEFAULT 'text' CHECK (input_kind IN ('text', 'textarea', 'numeric', 'selection'))
 );
 
 CREATE UNIQUE INDEX idx_inv_field_type
@@ -31,7 +31,8 @@ INSERT INTO inv_field_type VALUES
     (2, 'Free text (256)', '[\s\S]{0,256}', 'textarea'),
     (3, 'Single line text (64)', '^.{0,64}$', 'text'),
     (4, 'Integer (1)', '^[0-9]$', 'numeric'),
-    (5, 'Integer (10)', '^[0-9]{1,10}$', 'numeric');
+    (5, 'Integer (10)', '^[0-9]{1,10}$', 'numeric'),
+    (6, 'Selection', NULL, 'selection');
 
 -- Actual fields displayed for capturing inventory metadata.
 CREATE TABLE inv_field (
@@ -49,8 +50,23 @@ INSERT INTO inv_field VALUES
     (1, 'Owner', 3, 'Individual or team responsible for providing this service'),
     (2, 'Description', 2, 'Business function and other pertinent facts'),
     (3, 'Criticality (0-9)', 4, 'Who cares if this is up? 0=nobody, 9=wake the president'),
-    (4, 'Cost centre', 5, 'Billing code of up to 10 digits');
+    (4, 'Cost centre', 5, 'Billing code of up to 10 digits'),
+    (5, 'Environment', 6, 'Deployment environment for this model');
 
+-- Each selection field defines its own ordered list of possible values.
+CREATE TABLE inv_field_option (
+    field_id INTEGER NOT NULL REFERENCES inv_field (id),
+    position INTEGER NOT NULL CHECK (position > 0),
+    value TEXT NOT NULL CHECK (value <> ''),
+    PRIMARY KEY (field_id, value),
+    UNIQUE (field_id, position)
+);
+
+INSERT INTO inv_field_option (field_id, position, value) VALUES
+    (5, 1, 'development'),
+    (5, 2, 'testing'),
+    (5, 3, 'staging'),
+    (5, 4, 'production');
 
 -- Fields associated with entity types, plus whether multiple entries can exist.
 CREATE TABLE inv_entity_field (
@@ -77,7 +93,8 @@ INSERT INTO inv_entity_field VALUES
     (9, 4, 2, 1),
     (10, 5, 2, 1),
     (11, 5, 3, 1),
-    (12, 4, 4, 2);
+    (12, 4, 4, 2),
+    (13, 4, 5, 1);
 
 CREATE TABLE inv_entity_metadata (
 	uuid TEXT PRIMARY KEY,
@@ -127,4 +144,5 @@ INSERT INTO inv_entity_metadata VALUES
     ('30000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001', 12, '0042'),
     ('30000000-0000-4000-8000-000000000004', '20000000-0000-4000-8000-000000000001', 5, 'Payments team'),
     ('30000000-0000-4000-8000-000000000005', '20000000-0000-4000-8000-000000000001', 10, 'Authorises payments and records the outcome.'),
-    ('30000000-0000-4000-8000-000000000006', '20000000-0000-4000-8000-000000000001', 11, '8');
+    ('30000000-0000-4000-8000-000000000006', '20000000-0000-4000-8000-000000000001', 11, '8'),
+    ('30000000-0000-4000-8000-000000000007', '10000000-0000-4000-8000-000000000001', 13, 'production');

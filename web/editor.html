@@ -49,6 +49,12 @@
                     {{if eq $f.InputKind "textarea"}}
                       <textarea id="field-{{$f.ID}}-{{$i}}" name="{{$f.ID}}" rows="3" {{if $f.Purpose}}aria-describedby="purpose-{{$f.ID}}"{{end}} {{if $f.Issue}}aria-invalid="true" aria-errormessage="error-{{$f.ID}}"{{end}}>
 {{$value}}</textarea>
+                    {{else if eq $f.InputKind "selection"}}
+                      <select id="field-{{$f.ID}}-{{$i}}" name="{{$f.ID}}" {{if $f.Purpose}}aria-describedby="purpose-{{$f.ID}}"{{end}} {{if $f.Issue}}aria-invalid="true" aria-errormessage="error-{{$f.ID}}"{{end}}>
+                        <option value="">Select an option</option>
+                        {{if and $value (not ($f.HasOption $value))}}<option selected disabled>{{$value}} (unavailable)</option>{{end}}
+                        {{range $f.Options}}<option value="{{.}}"{{if eq . $value}} selected{{end}}>{{.}}</option>{{end}}
+                      </select>
                     {{else}}
                       <input id="field-{{$f.ID}}-{{$i}}" name="{{$f.ID}}" type="text" value="{{$value}}" {{if eq $f.InputKind "numeric"}}inputmode="numeric"{{end}} {{if $f.Purpose}}aria-describedby="purpose-{{$f.ID}}"{{end}} {{if $f.Issue}}aria-invalid="true" aria-errormessage="error-{{$f.ID}}"{{end}}>
                     {{end}}
@@ -68,7 +74,9 @@
           {{range .Fields}}
             <details>
               <summary><span><strong>{{.Name}}</strong><small>{{.TypeName}}</small></span></summary>
-              <dl><dt>Maximum values</dt><dd>{{.Limit}}</dd><dt>Validation expression</dt><dd>{{if .Pattern}}<code>{{.Pattern}}</code>{{else}}None{{end}}</dd></dl>
+              <dl><dt>Maximum values</dt><dd>{{.Limit}}</dd><dt>Validation expression</dt><dd>{{if .Pattern}}<code>{{.Pattern}}</code>{{else}}None{{end}}</dd>
+                {{if eq .InputKind "selection"}}<dt>Allowed values</dt><dd>{{range $i, $option := .Options}}{{if $i}}, {{end}}{{$option}}{{else}}None{{end}}</dd>{{end}}
+              </dl>
             </details>
           {{end}}
         </aside>

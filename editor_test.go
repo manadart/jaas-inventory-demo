@@ -106,9 +106,49 @@ func TestSchemaDrivesEditor(t *testing.T) {
 	if strings.Count(page, `name="12"`) != 2 || strings.Contains(page, "<legend>Criticality (0-9)</legend>") {
 		t.Fatal("model should offer two cost centres")
 	}
+	_, after, ok := strings.Cut(page, `<select id="field-13-0" name="13"`)
+	environment, _, end := strings.Cut(after, "</select>")
+	if !ok || !end {
+		t.Fatal("model has no Environment dropdown")
+	}
+	for _, option := range []string{
+		`<option value="">Select an option</option>`,
+		`<option value="development">development</option>`,
+		`<option value="testing">testing</option>`,
+		`<option value="staging">staging</option>`,
+		`<option value="production" selected>production</option>`,
+	} {
+		_, environment, ok = strings.Cut(environment, option)
+		if !ok {
+			t.Fatalf("missing or out-of-order Environment option %s", option)
+		}
+	}
 	page = request(application, nil, 200)
-	if !strings.Contains(page, "<legend>Criticality (0-9)</legend>") || strings.Contains(page, "<legend>Cost centre</legend>") {
+	if !strings.Contains(page, "<legend>Criticality (0-9)</legend>") || strings.Contains(page, "<legend>Cost centre</legend>") || strings.Contains(page, "<legend>Environment</legend>") {
 		t.Fatal("application should offer criticality")
+	}
+	request(application, url.Values{"13": {"testing"}}, 400)
+	request(model, url.Values{"13": {"testing"}}, 303)
+	request(model, url.Values{"13": {"invalid"}, "4": {"New owner"}}, 422)
+	if !strings.Contains(request(model, nil, 200), `<option value="testing" selected>`) {
+		t.Fatal("valid selection did not persist across a rejected edit")
+	}
+	// A choice added to a different field cannot be submitted for Environment.
+	if _, err := db.Exec(`INSERT INTO inv_field (id, display_name, field_type_id) VALUES (98, 'Release channel', 6);
+		INSERT INTO inv_field_option VALUES (98, 1, 'canary')`); err != nil {
+		t.Fatal(err)
+	}
+	request(model, url.Values{"13": {"canary"}}, 422)
+	if _, err := db.Exec(`INSERT INTO inv_field_option VALUES (5, 5, 'preview')`); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(request(model, nil, 200), `<option value="preview">preview</option>`) {
+		t.Fatal("dropdown did not pick up a new configured choice")
+	}
+	request(model, url.Values{"13": {"preview"}}, 303)
+	request(model, url.Values{"13": {""}}, 303)
+	if strings.Contains(request(model, nil, 200), `<option value="preview" selected>`) {
+		t.Fatal("cleared Environment still selected")
 	}
 	request(model, url.Values{"11": {"4"}}, 400)
 	request(model, url.Values{"4": {"New owner"}, "12": {"001", "002", "003"}}, 422)
@@ -132,17 +172,17 @@ func TestSchemaDrivesEditor(t *testing.T) {
 	// A new definition and assignment must take effect in both directions
 	// without restarting the server or adding a Go field.
 	_, err = db.Exec(`
-		INSERT INTO inv_field_type VALUES (6, 'Ticket', 'OPS-[0-9]+', 'text');
-		INSERT INTO inv_field VALUES (5, 'Change ticket', 6, NULL);
-		INSERT INTO inv_entity_field VALUES (13, 4, 5, 1);`)
+		INSERT INTO inv_field_type VALUES (99, 'Ticket', 'OPS-[0-9]+', 'text');
+		INSERT INTO inv_field VALUES (99, 'Change ticket', 99, NULL);
+		INSERT INTO inv_entity_field VALUES (99, 4, 99, 1);`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(request(model, nil, 200), "Change ticket") {
 		t.Fatal("new model field missing")
 	}
-	request(model, url.Values{"13": {"xOPS-42"}}, 422)
-	request(model, url.Values{"13": {"OPS-42"}}, 303)
+	request(model, url.Values{"99": {"xOPS-42"}}, 422)
+	request(model, url.Values{"99": {"OPS-42"}}, 303)
 	if !strings.Contains(request(model, nil, 200), `value="OPS-42"`) {
 		t.Fatal("new model field failed to round-trip")
 	}
@@ -150,7 +190,7 @@ func TestSchemaDrivesEditor(t *testing.T) {
 	if !strings.Contains(page, "Change ticket") || strings.Contains(page, `value="OPS-42"`) {
 		t.Fatal("model field or value has the wrong scope")
 	}
-	request(application, url.Values{"13": {"OPS-99"}}, 400)
+	request(application, url.Values{"99": {"OPS-99"}}, 400)
 }
 
 func TestReopenInventory(t *testing.T) {

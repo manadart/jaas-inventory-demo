@@ -7,16 +7,17 @@ root = Path(__file__).resolve().parents[1]
 db = sqlite3.connect(":memory:")
 db.executescript((root / "schema.ddl").read_text())
 
-# Hand-place the eight cards so their connectors stay legible in the demo.
+# Hand-place the cards so their connectors stay legible in the demo.
 positions = {
     "inv_entity_type": (317, 20),
     "inv_field_type": (20, 170),
     "inv_field": (317, 170),
+    "inv_field_option": (614, 255),
     "inv_entity_field": (614, 95),
     "inv_entity_metadata": (911, 95),
-    "demo_model": (20, 365),
-    "demo_application": (317, 365),
-    "demo_entity": (614, 365),
+    "demo_model": (20, 400),
+    "demo_application": (317, 400),
+    "demo_entity": (614, 400),
 }
 width = 238
 objects = dict(db.execute("SELECT name, type FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT GLOB 'sqlite_*'"))
@@ -30,7 +31,7 @@ for name in positions:
     keys = db.execute('SELECT "from", "table", "to" FROM pragma_foreign_key_list(?) ORDER BY id, seq', (name,))
     foreign_keys[name] = {col: (parent, key) for col, parent, key in keys}
 
-svg = ['''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1169 554" role="img" aria-labelledby="title description">
+svg = ['''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1169 589" role="img" aria-labelledby="title description">
 <title id="title">Juju inventory entity relationship diagram</title>
 <desc id="description">Solid lines connect each parent key to its referencing child column. The crow's foot marks the many side. Dashed arrows show which tables supply the demo_entity view and how its UUID is matched to captured metadata.</desc>
 <style>
@@ -80,8 +81,8 @@ model_bottom = positions["demo_model"][1] + height("demo_model")
 view_bottom = positions["demo_entity"][1] + height("demo_entity")
 metadata_bottom = positions["inv_entity_metadata"][1] + height("inv_entity_metadata")
 svg += [
-    f'<path class="lookup" d="M139 {model_bottom} V532 H733 V{view_bottom}"><title>demo_model supplies demo_entity</title></path>',
-    '<path class="lookup" d="M555 416 H614"><title>demo_application supplies demo_entity</title></path>',
+    f'<path class="lookup" d="M139 {model_bottom} V{view_bottom + 27} H733 V{view_bottom}"><title>demo_model supplies demo_entity</title></path>',
+    f'<path class="lookup" d="M555 {row_y("demo_application", "uuid")} H614"><title>demo_application supplies demo_entity</title></path>',
     f'<path class="lookup" d="M852 {row_y("demo_entity", "uuid")} H1030 V{metadata_bottom}"><title>demo_entity.uuid matches inv_entity_metadata.entity_uuid</title></path>',
     '<text class="lookup-label" x="1038" y="350">UUID lookup</text>',
 ]
@@ -101,7 +102,7 @@ for name, (x, y) in positions.items():
         key = " ".join(tag for tag, active in [("PK", pk), ("FK", col in foreign_keys[name])] if active)
         svg.append(f'<text x="12" y="{baseline}">{escape(col)}</text>')
         if key:
-            svg.append(f'<text class="key" x="155" y="{baseline}">{key}</text>')
+            svg.append(f'<text class="key" x="170" y="{baseline}" text-anchor="end">{key}</text>')
         svg.append(f'<text class="type" x="226" y="{baseline}" text-anchor="end">{escape(typ)}</text>')
     svg.append('</g>')
 
